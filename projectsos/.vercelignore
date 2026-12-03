@@ -1,0 +1,12 @@
+node_modules
+.next
+.bussos-pgdata
+.bussos-pg.json
+.env
+.env.local
+.env.vercel
+.env*.local
+coverage
+playwright-report
+test-results
+*.log

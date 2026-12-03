@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bussos_dev_pg}
+      POSTGRES_DB: bussos
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-bussos_dev_pg}@postgres:5432/bussos?schema=public
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      CORS_ORIGIN: http://localhost:3000
+    depends_on:
+      - postgres
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-bussos_dev_pg}@postgres:5432/bussos?schema=public
+      DIRECT_URL: postgresql://postgres:${POSTGRES_PASSWORD:-bussos_dev_pg}@postgres:5432/bussos?schema=public
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+    depends_on:
+      - postgres
+      - server
+
+volumes:
+  pgdata:

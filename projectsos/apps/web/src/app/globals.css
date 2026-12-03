@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #07090d;
+  --bg-secondary: #0b1018;
+  --bg-surface: #111824;
+  --bg-elevated: #182231;
+  --border-subtle: #253244;
+  --sos-crimson: #e63946;
+  --sos-bright: #ff4d5a;
+  --cyan-electric: #38bdf8;
+  --status-success: #34d399;
+  --status-warning: #fbbf24;
+  --text-primary: #f8fafc;
+  --text-secondary: #a1aab8;
+  --text-muted: #64748b;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #07090d;
+  color: #f8fafc;
+}
+
+body {
+  background-color: #07090d;
+  color: #f8fafc;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  overflow-x: hidden;
+}
+
+.bg-tech-grid {
+  background-size: 44px 44px;
+  background-image:
+    linear-gradient(to right, rgba(37, 50, 68, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 50, 68, 0.24) 1px, transparent 1px);
+}
+
+.glass-panel {
+  background: linear-gradient(180deg, rgba(24, 34, 49, 0.72) 0%, rgba(17, 24, 36, 0.85) 100%);
+  border: 1px solid rgba(37, 50, 68, 0.9);
+  backdrop-filter: blur(14px);
+}
+
+.leaflet-container {
+  background: #07090d !important;
+  font-family: var(--font-inter), sans-serif !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #111824 !important;
+  color: #f8fafc !important;
+  border: 1px solid #253244 !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6) !important;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #07090d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #253244;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #38bdf8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

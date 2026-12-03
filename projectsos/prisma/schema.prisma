@@ -1,0 +1,428 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  PASSENGER
+  DRIVER
+  OPERATOR
+  ADMIN
+}
+
+enum IncidentCategory {
+  MEDICAL
+  ACCIDENT
+  HARASSMENT
+  THEFT
+  BREAKDOWN
+  FIRE_SMOKE
+  SECURITY_THREAT
+  OTHER
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  DRAFT
+  QUEUED_OFFLINE
+  SENDING
+  SUBMITTED
+  ACKNOWLEDGED
+  ASSIGNED
+  RESPONDING
+  RESOLVED
+  CLOSED
+  FAILED
+}
+
+enum BusStatus {
+  ACTIVE
+  ON_ROUTE
+  STOPPED
+  DELAYED
+  BREAKDOWN
+  EMERGENCY
+}
+
+enum GpsStatus {
+  LOCKED
+  DEGRADED
+  OFFLINE
+}
+
+enum SyncState {
+  SAVED_ON_DEVICE
+  WAITING_FOR_CONNECTION
+  SENDING
+  SUBMITTED
+  ACKNOWLEDGED
+  FAILED
+}
+
+enum NotificationChannel {
+  IN_APP
+  BROWSER
+  EMAIL_SIMULATED
+  SMS_SIMULATED
+}
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  code        String   @unique
+  region      String
+  contactInfo String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users  User[]
+  buses  Bus[]
+  routes Route[]
+}
+
+model RoleConfig {
+  id          String   @id @default(cuid())
+  role        Role     @unique
+  displayName String
+  description String
+  permissions Json
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  name           String
+  phone          String?
+  role           Role     @default(PASSENGER)
+  isActive       Boolean  @default(true)
+  isDemo         Boolean  @default(false)
+  organizationId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization        Organization?        @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  passengerProfile    PassengerProfile?
+  driverProfile       DriverProfile?
+  reportedIncidents   Incident[]           @relation("IncidentReporter")
+  incidentTimelines   IncidentTimeline[]
+  incidentAssignments IncidentAssignment[] @relation("AssignedOperator")
+  notifications       Notification[]
+  emergencyContacts   EmergencyContact[]
+  auditLogs           AuditLog[]
+  offlineSyncRecords  OfflineSyncRecord[]
+  passwordResets      PasswordResetToken[]
+
+  @@index([role])
+  @@index([organizationId])
+}
+
+model PassengerProfile {
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  preferredBusId         String?
+  preferredRouteId       String?
+  shareLocationByDefault Boolean  @default(true)
+  allowAnonymousReports  Boolean  @default(true)
+  notificationEmail      Boolean  @default(true)
+  notificationBrowser    Boolean  @default(true)
+  notificationSms        Boolean  @default(false)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DriverProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  licenseNumber String   @unique
+  badgeCode     String   @unique
+  yearsService  Int      @default(1)
+  shiftStatus   String   @default("ON_DUTY")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  busAssignments BusAssignment[]
+}
+
+model Route {
+  id             String   @id @default(cuid())
+  routeNumber    String   @unique
+  name           String
+  origin         String
+  destination    String
+  coordinates    Json
+  isActive       Boolean  @default(true)
+  isDemoData     Boolean  @default(false)
+  organizationId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  stops        RouteStop[]
+  buses        Bus[]
+  incidents    Incident[]
+
+  @@index([isActive])
+}
+
+model RouteStop {
+  id           String   @id @default(cuid())
+  routeId      String
+  name         String
+  sequence     Int
+  latitude     Float
+  longitude    Float
+  deadZoneRisk String   @default("LOW")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  route Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+
+  @@unique([routeId, sequence])
+  @@index([routeId])
+}
+
+model Bus {
+  id                 String    @id @default(cuid())
+  busNumber          String    @unique
+  registrationNumber String    @unique
+  capacity           Int       @default(48)
+  status             BusStatus @default(ACTIVE)
+  gpsStatus          GpsStatus @default(LOCKED)
+  latitude           Float     @default(37.7749)
+  longitude          Float     @default(-122.4194)
+  speedKmh           Float     @default(32)
+  headingDeg         Float     @default(90)
+  lastTelemetryAt    DateTime  @default(now())
+  isDemoData         Boolean   @default(false)
+  organizationId     String?
+  routeId            String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  route        Route?          @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  assignments  BusAssignment[]
+  incidents    Incident[]
+
+  @@index([routeId])
+  @@index([status])
+}
+
+model BusAssignment {
+  id        String    @id @default(cuid())
+  busId     String
+  driverId  String
+  shiftName String    @default("DAY_SHIFT")
+  isActive  Boolean   @default(true)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+
+  bus    Bus           @relation(fields: [busId], references: [id], onDelete: Cascade)
+  driver DriverProfile @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([busId, isActive])
+  @@index([driverId, isActive])
+}
+
+model Incident {
+  id                String           @id @default(cuid())
+  code              String           @unique
+  idempotencyKey    String           @unique
+  localId           String?
+  reporterId        String?
+  busId             String?
+  routeId           String?
+  category          IncidentCategory
+  severity          IncidentSeverity @default(HIGH)
+  status            IncidentStatus   @default(SUBMITTED)
+  description       String           @default("")
+  latitude          Float?
+  longitude         Float?
+  locationAccuracy  Float?
+  locationLabel     String?
+  isSos             Boolean          @default(false)
+  isAnonymous       Boolean          @default(false)
+  capturedOffline   Boolean          @default(false)
+  isDemoData        Boolean          @default(false)
+  clientCreatedAt   DateTime?
+  syncedAt          DateTime?
+  acknowledgedAt    DateTime?
+  resolvedAt        DateTime?
+  closedAt          DateTime?
+  responseTimeSec   Int?
+  resolutionTimeSec Int?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  reporter    User?                @relation("IncidentReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  bus         Bus?                 @relation(fields: [busId], references: [id], onDelete: SetNull)
+  route       Route?               @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  attachments IncidentAttachment[]
+  timeline    IncidentTimeline[]
+  assignments IncidentAssignment[]
+  syncRecords OfflineSyncRecord[]
+
+  @@index([status, severity])
+  @@index([category])
+  @@index([createdAt])
+  @@index([routeId])
+  @@index([busId])
+  @@index([reporterId])
+}
+
+model IncidentAttachment {
+  id         String   @id @default(cuid())
+  incidentId String
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  dataUrl    String
+  createdAt  DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId])
+}
+
+model IncidentTimeline {
+  id          String          @id @default(cuid())
+  incidentId  String
+  actorId     String?
+  actorLabel  String
+  eventType   String
+  fromStatus  IncidentStatus?
+  toStatus    IncidentStatus?
+  message     String
+  isInternal  Boolean         @default(false)
+  createdAt   DateTime        @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  actor    User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([incidentId, createdAt])
+}
+
+model IncidentAssignment {
+  id           String   @id @default(cuid())
+  incidentId   String
+  operatorId   String
+  responseUnit String?
+  notes        String?
+  isActive     Boolean  @default(true)
+  assignedAt   DateTime @default(now())
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  operator User     @relation("AssignedOperator", fields: [operatorId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId, isActive])
+  @@index([operatorId])
+}
+
+model Notification {
+  id         String              @id @default(cuid())
+  userId     String
+  incidentId String?
+  title      String
+  body       String
+  severity   IncidentSeverity    @default(MEDIUM)
+  channel    NotificationChannel @default(IN_APP)
+  isRead     Boolean             @default(false)
+  isSimulated Boolean            @default(false)
+  createdAt  DateTime            @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model EmergencyContact {
+  id           String   @id @default(cuid())
+  userId       String
+  name         String
+  relationship String
+  phone        String
+  notifyOnSos  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  actorRole  Role?
+  action     String
+  resource   String
+  resourceId String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([resource, resourceId])
+  @@index([actorId])
+}
+
+model OfflineSyncRecord {
+  id             String    @id @default(cuid())
+  userId         String?
+  incidentId     String?
+  localId        String
+  idempotencyKey String
+  state          SyncState
+  retryCount     Int       @default(0)
+  latencyMs      Int?
+  errorMessage   String?
+  networkMode    String    @default("UNKNOWN")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([idempotencyKey])
+  @@index([createdAt])
+}
+
+model SystemSetting {
+  key         String   @id
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
