@@ -112,7 +112,7 @@ io.on("connection", (socket) => {
       });
       io.to("control-room").emit("bus:updated", bus);
     } catch {
-      // ignore invalid bus telemetry
+      // ignore karo iss invalid bus telemetry ko
     }
   });
 });
